@@ -220,7 +220,8 @@
     body:not(.exporting) input, body:not(.exporting) select, body:not(.exporting) textarea { font-size: 16px !important; }
   }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.27.0/lib/msal-browser.min.js"></script>
 </head>
 <body>
@@ -911,7 +912,7 @@ function downloadDirectPDF() {
   const element = document.getElementById("invoiceSheet");
 
   // If html2pdf is loaded (requires internet once), download directly with exact filename
-  if (typeof html2pdf !== "undefined") {
+  if (typeof html2canvas !== "undefined" && window.jspdf) {
     showToast(`Generating ${name}.pdf...`);
     // Temporarily hide .no-print elements inside the sheet
     const hidden = [];
@@ -928,40 +929,33 @@ function downloadDirectPDF() {
     element.style.outlineOffset = "3px";
     element.style.boxShadow = "none";
 
-    // запас по краям, чтобы правая сторона рамки не обрезалась
-    document.body.classList.add("exporting");
-    element.style.width = "186mm";
-    element.style.margin = "1.5mm auto";
-
-    const opt = {
-      margin: [10, 10, 10, 10],
-      filename: name + ".pdf",
-      image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 2, scrollX: 0, scrollY: 0, useCORS: true, backgroundColor: "#ffffff" },
-      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+    // Снимаем только сам лист и сами ставим его по центру A4
+    const restore = () => {
+      document.body.classList.remove("exporting");
+      element.removeAttribute("style");
+      hidden.forEach(([el, disp]) => el.style.display = disp);
     };
+    document.body.classList.add("exporting");
+    element.style.cssText = "width:794px;max-width:none;margin:0;box-shadow:none;outline:none;border:4px double #1F3864";
 
-    html2pdf().set(opt).from(element).outputPdf("blob").then(blob => writeQueue.then(() => { if (failed) throw new Error("База не сохранена"); return writeFile("PDF", safeFileName(name) + ".pdf", blob); })).then(() => {
-      hidden.forEach(([el, disp]) => el.style.display = disp);
-      element.style.border = origBorder;
-      element.style.outline = origOutline;
-      element.style.outlineOffset = origOutlineOffset;
-      element.style.boxShadow = origShadow;
-      element.style.width = "";
-      element.style.margin = "";
-      document.body.classList.remove("exporting");
-      showToast(`Saved to folder: PDF/${safeFileName(name)}.pdf`);
-    }).catch(() => {
-      hidden.forEach(([el, disp]) => el.style.display = disp);
-      element.style.border = origBorder;
-      element.style.outline = origOutline;
-      element.style.outlineOffset = origOutlineOffset;
-      element.style.boxShadow = origShadow;
-      element.style.width = "";
-      element.style.margin = "";
-      document.body.classList.remove("exporting");
-      saveAndPrintPDF();
-    });
+    html2canvas(element, { scale: 2, useCORS: true, backgroundColor: "#ffffff", windowWidth: 1100, scrollX: 0, scrollY: 0 })
+      .then(canvas => {
+        const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+        let w = 186, h = w * canvas.height / canvas.width;
+        if (h > 273) { h = 273; w = h * canvas.width / canvas.height; }
+        const x = (210 - w) / 2;
+        pdf.addImage(canvas.toDataURL("image/jpeg", 0.98), "JPEG", x, 12, w, h);
+        pdf.setDrawColor(154, 168, 191);
+        pdf.setLineWidth(0.2);
+        pdf.rect(x - 1.2, 10.8, w + 2.4, h + 2.4);
+        restore();
+        return writeQueue.then(() => {
+          if (failed) throw new Error("База не сохранена");
+          return writeFile("PDF", safeFileName(name) + ".pdf", pdf.output("blob"));
+        });
+      })
+      .then(() => showToast(`Saved to folder: PDF/${safeFileName(name)}.pdf`))
+      .catch(e => { restore(); alert("PDF не сохранён: " + e.message); });
   } else {
     // Offline fallback
     saveAndPrintPDF();
@@ -1176,7 +1170,7 @@ function saveToFolder() {
     failed = true;
     if (e.status === 412 || e.status === 409) e.message = "База изменена на другом устройстве. Обновите страницу и повторите изменение.";
     folderError(e);
-  }).finally(() => { pending--; if (!pending && !failed) status("Сохранено в OneDrive"); });
+  }).finally(() => { pending--; if (!pending && !failed) status("Сохранено в OneDrive · v3"); });
 }
 
 function redraw() { renderSupplierView(); fillSettingsForm(); refreshClientDropdown(document.getElementById("clientSelect").value); renderClients(); renderRegister(); }
@@ -1232,7 +1226,7 @@ loadInvoiceForEdit = function (no) { originalEdit(no); loadedNo = no; };
       await writeFile("Backups", "data_" + new Date().toISOString().replace(/[:.]/g, "-") + ".json", JSON.stringify(db));
     } else saveToFolder();
     redraw(); newInvoice(); screen.remove();
-    if (!pending) status("Сохранено в OneDrive");
+    if (!pending) status("Сохранено в OneDrive · v3");
   } catch (e) { msg.textContent = "Ошибка: " + e.message; }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && account && !pending && !failed) loadCloud().then(redraw).catch(e => status(e.message));
