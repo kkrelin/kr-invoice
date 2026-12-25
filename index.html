@@ -1154,14 +1154,16 @@ renderRegister();
 
 /* ===== Общая база в OneDrive ===== */
 const CLIENT_ID = "37026335-1d06-4e63-bb52-655687f9ac36";
-const FOLDER = "KR Invoices";
+// ?base=Имя в конце ссылки открывает отдельную базу в своей папке
+const BASE = (new URLSearchParams(location.search).get("base") || "").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 40);
+const FOLDER = BASE ? "KR Invoices - " + BASE : "KR Invoices";
 const GRAPH = "https://graph.microsoft.com/v1.0/me/drive/root:/";
 let msalApp, account, etag = null, pending = 0, failed = false, loadedNo = null;
 let writeQueue = Promise.resolve();
 
 function safeFileName(n) { return n.replace(/[\\/:*?"<>|#%]/g, "-").trim(); }
 function filePath(sub, name) { return [FOLDER, sub, name].filter(Boolean).map(encodeURIComponent).join("/"); }
-function status(t) { document.getElementById("cloudStatus").textContent = t; }
+function status(t) { document.getElementById("cloudStatus").textContent = t + (BASE ? " · БАЗА: " + BASE : ""); }
 
 async function token() {
   const request = { scopes: ["Files.ReadWrite"], account };
@@ -1192,7 +1194,7 @@ function saveToFolder() {
     failed = true;
     if (e.status === 412 || e.status === 409) e.message = "База изменена на другом устройстве. Обновите страницу и повторите изменение.";
     folderError(e);
-  }).finally(() => { pending--; if (!pending && !failed) status("Сохранено в OneDrive · v4"); });
+  }).finally(() => { pending--; if (!pending && !failed) status("Сохранено в OneDrive · v6"); });
 }
 
 function redraw() { renderSupplierView(); fillSettingsForm(); refreshClientDropdown(document.getElementById("clientSelect").value); renderClients(); renderRegister(); }
@@ -1247,8 +1249,8 @@ loadInvoiceForEdit = function (no) { originalEdit(no); loadedNo = no; };
     if (await loadCloud()) {
       await writeFile("Backups", "data_" + new Date().toISOString().replace(/[:.]/g, "-") + ".json", JSON.stringify(db));
     } else saveToFolder();
-    redraw(); newInvoice(); screen.remove();
-    if (!pending) status("Сохранено в OneDrive · v4");
+    redraw(); document.getElementById("invNo").value = ""; newInvoice(); screen.remove();
+    if (!pending) status("Сохранено в OneDrive · v6");
   } catch (e) { msg.textContent = "Ошибка: " + e.message; }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && account && !pending && !failed) loadCloud().then(redraw).catch(e => status(e.message));
