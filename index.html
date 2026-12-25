@@ -223,6 +223,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.27.0/lib/msal-browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
 
@@ -367,6 +368,7 @@
         <div class="kpi"><div class="lbl">PENDING / UNPAID</div><div class="val" id="kpiPending">0.00</div></div>
       </div>
       <div class="actions">
+        <button class="btn btn-success" onclick="exportExcel()">Export to Excel</button>
         <input type="text" id="regSearch" placeholder="Search by invoice no., client, or notes..." oninput="renderRegister()" style="max-width:320px; padding:8px 10px; border:1px solid var(--border); border-radius:5px;">
       </div>
       <div style="overflow-x:auto;">
@@ -1066,6 +1068,26 @@ function deleteInvoice(invNo) {
   renderRegister();
 }
 
+/* Excel */
+function exportExcel() {
+  if (typeof XLSX === "undefined") { alert("Нет связи с интернетом: Excel не создан."); return; }
+  if (!db.invoices.length) { showToast("Register is empty"); return; }
+  const rows = [["Invoice No.", "Issue Date", "Due Date", "Client", "Amount", "Currency", "Status", "Notes"]];
+  [...db.invoices]
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.invNo).localeCompare(String(b.invNo), undefined, { numeric: true }))
+    .forEach(i => rows.push([i.invNo, i.date, i.due, i.clientName, Number(i.total) || 0, i.currency, i.status, i.notes]));
+  const sheet = XLSX.utils.aoa_to_sheet(rows);
+  sheet["!cols"] = [14, 12, 12, 34, 12, 9, 12, 40].map(wch => ({ wch }));
+  sheet["!autofilter"] = { ref: sheet["!ref"] };
+  for (let r = 2; r <= rows.length; r++) sheet["E" + r].z = "#,##0.00";
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, "Register");
+  const name = `KR_Invoice_Register_${todayStr()}.xlsx`;
+  writeFile("Excel", name, new Blob([XLSX.write(book, { bookType: "xlsx", type: "array" })]))
+    .then(() => showToast(`Saved to OneDrive: Excel/${name}`))
+    .catch(folderError);
+}
+
 /* Backup / Import */
 function exportBackup() {
   const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
@@ -1170,7 +1192,7 @@ function saveToFolder() {
     failed = true;
     if (e.status === 412 || e.status === 409) e.message = "База изменена на другом устройстве. Обновите страницу и повторите изменение.";
     folderError(e);
-  }).finally(() => { pending--; if (!pending && !failed) status("Сохранено в OneDrive · v3"); });
+  }).finally(() => { pending--; if (!pending && !failed) status("Сохранено в OneDrive · v4"); });
 }
 
 function redraw() { renderSupplierView(); fillSettingsForm(); refreshClientDropdown(document.getElementById("clientSelect").value); renderClients(); renderRegister(); }
@@ -1226,7 +1248,7 @@ loadInvoiceForEdit = function (no) { originalEdit(no); loadedNo = no; };
       await writeFile("Backups", "data_" + new Date().toISOString().replace(/[:.]/g, "-") + ".json", JSON.stringify(db));
     } else saveToFolder();
     redraw(); newInvoice(); screen.remove();
-    if (!pending) status("Сохранено в OneDrive · v3");
+    if (!pending) status("Сохранено в OneDrive · v4");
   } catch (e) { msg.textContent = "Ошибка: " + e.message; }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && account && !pending && !failed) loadCloud().then(redraw).catch(e => status(e.message));
