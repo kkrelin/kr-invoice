@@ -213,11 +213,11 @@
     @page { size: A4 portrait; margin: 0; }
   }
   @media screen and (max-width: 700px) {
-    .inv-top, .inv-parties, .inv-bottom, .bank-grid, .grid-2, .grid-3 { display: flex !important; flex-direction: column; gap: 10px; }
-    header.app-bar, header.app-bar nav { flex-wrap: wrap; }
-    .invoice-sheet { padding: 14px !important; }
-    table.items { display: block; overflow-x: auto; }
-    input, select, textarea { font-size: 16px !important; }
+    body:not(.exporting) .inv-top, body:not(.exporting) .inv-parties, body:not(.exporting) .inv-bottom, body:not(.exporting) .bank-grid, body:not(.exporting) .grid-2, body:not(.exporting) .grid-3 { display: flex !important; flex-direction: column; gap: 10px; }
+    body:not(.exporting) header.app-bar, body:not(.exporting) header.app-bar nav { flex-wrap: wrap; }
+    body:not(.exporting) .invoice-sheet { padding: 14px !important; }
+    body:not(.exporting) table.items { display: block; overflow-x: auto; }
+    body:not(.exporting) input, body:not(.exporting) select, body:not(.exporting) textarea { font-size: 16px !important; }
   }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -929,6 +929,7 @@ function downloadDirectPDF() {
     element.style.boxShadow = "none";
 
     // запас по краям, чтобы правая сторона рамки не обрезалась
+    document.body.classList.add("exporting");
     element.style.width = "186mm";
     element.style.margin = "1.5mm auto";
 
@@ -936,7 +937,7 @@ function downloadDirectPDF() {
       margin: [10, 10, 10, 10],
       filename: name + ".pdf",
       image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 2, windowWidth: 1100, useCORS: true, backgroundColor: "#ffffff" },
+      html2canvas: { scale: 2, scrollX: 0, scrollY: 0, useCORS: true, backgroundColor: "#ffffff" },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
     };
 
@@ -948,6 +949,7 @@ function downloadDirectPDF() {
       element.style.boxShadow = origShadow;
       element.style.width = "";
       element.style.margin = "";
+      document.body.classList.remove("exporting");
       showToast(`Saved to folder: PDF/${safeFileName(name)}.pdf`);
     }).catch(() => {
       hidden.forEach(([el, disp]) => el.style.display = disp);
@@ -957,6 +959,7 @@ function downloadDirectPDF() {
       element.style.boxShadow = origShadow;
       element.style.width = "";
       element.style.margin = "";
+      document.body.classList.remove("exporting");
       saveAndPrintPDF();
     });
   } else {
