@@ -284,7 +284,7 @@
 
       <div class="inv-parties">
         <div class="party-box from">
-          <h4>FROM (SUPPLIER)</h4>
+          <h4>FROM</h4>
           <p><strong id="viewCompName"></strong></p>
           <p id="viewCompAddr"></p>
           <p id="viewCompContact"></p>
@@ -292,7 +292,7 @@
           <p id="viewCompVat"></p>
         </div>
         <div class="party-box to">
-          <h4>BILL TO (CLIENT)</h4>
+          <h4>BILL TO</h4>
           <div class="no-print" style="margin-bottom:6px;">
             <select id="clientSelect" onchange="onSelectClient()" style="width:100%; padding:5px; border:1px solid var(--border); border-radius:4px; font-size:13px;">
               <option value="">-- Select a client --</option>
@@ -1194,7 +1194,7 @@ function saveToFolder() {
     failed = true;
     if (e.status === 412 || e.status === 409) e.message = "База изменена на другом устройстве. Обновите страницу и повторите изменение.";
     folderError(e);
-  }).finally(() => { pending--; if (!pending && !failed) status("Сохранено в OneDrive · v8"); });
+  }).finally(() => { pending--; if (!pending && !failed) status("Сохранено в OneDrive · v9"); });
 }
 
 function redraw() { renderSupplierView(); fillSettingsForm(); refreshClientDropdown(document.getElementById("clientSelect").value); renderClients(); renderRegister(); }
@@ -1250,7 +1250,7 @@ loadInvoiceForEdit = function (no) { originalEdit(no); loadedNo = no; };
       await writeFile("Backups", "data_" + new Date().toISOString().replace(/[:.]/g, "-") + ".json", JSON.stringify(db));
     } else saveToFolder();
     redraw(); document.getElementById("invNo").value = ""; newInvoice(); screen.remove();
-    if (!pending) status("Сохранено в OneDrive · v8");
+    if (!pending) status("Сохранено в OneDrive · v9");
   } catch (e) { msg.textContent = "Ошибка: " + e.message; }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && account && !pending && !failed) loadCloud().then(redraw).catch(e => status(e.message));
